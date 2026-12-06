@@ -189,7 +189,7 @@ func TestGetMetricsHandler(t *testing.T) {
 			mockService := mocks.NewMetricsService(t)
 			tt.mockSetup(mockService)
 
-			handler := GetMetricsHandler(mockService)
+			handler := GetMetricsHandler(mockService, zap.NewNop().Sugar())
 
 			req := httptest.NewRequest(http.MethodGet, tt.path, nil)
 
@@ -257,7 +257,7 @@ func TestGetAllMetricsHandler(t *testing.T) {
 			mockService := mocks.NewMetricsService(t)
 			tt.mockSetup(mockService)
 
-			handler := GetAllMetricsHandler(mockService)
+			handler := GetAllMetricsHandler(mockService, zap.NewNop().Sugar())
 
 			req := httptest.NewRequest(http.MethodGet, "/", nil)
 

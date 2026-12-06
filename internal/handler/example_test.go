@@ -15,18 +15,22 @@ import (
 	"go.uber.org/zap"
 )
 
+type noopAuditor struct{}
+
+func (noopAuditor) Notify(audit.Event) {}
+
 func newExampleRouter() http.Handler {
 	svc := service.NewMetricsService(repository.NewMemStorage())
-	auditor := audit.NewAuditor(zap.NewNop().Sugar())
+	auditor := noopAuditor{}
 	log := zap.NewNop().Sugar()
 
 	r := chi.NewRouter()
 	r.Post("/update/{metricsType}/{metricsName}/{metricsValue}", handler.MetricsHandler(svc, auditor))
 	r.Post("/update", handler.MetricsV2Handler(svc, auditor))
 	r.Post("/updates", handler.MetricsListHandler(svc, auditor))
-	r.Get("/value/{metricsType}/{metricsName}", handler.GetMetricsHandler(svc))
+	r.Get("/value/{metricsType}/{metricsName}", handler.GetMetricsHandler(svc, log))
 	r.Post("/value", handler.GetMetricsV2Handler(svc, log))
-	r.Get("/", handler.GetAllMetricsHandler(svc))
+	r.Get("/", handler.GetAllMetricsHandler(svc, log))
 	return r
 }
 

@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"html/template"
-	"log"
 	"net"
 	"net/http"
 	"strconv"
@@ -88,7 +87,9 @@ func MetricsHandler(metricService MetricsService, auditor Auditor) http.HandlerF
 }
 
 // GetMetricsHandler обрабатывает GET /value/{metricsType}/{metricsName} и возвращает значение текстом.
-func GetMetricsHandler(metricService MetricsService) http.HandlerFunc {
+func GetMetricsHandler(metricService MetricsService, log *zap.SugaredLogger) http.HandlerFunc {
+	log = log.With("component", "GetMetricsHandler")
+
 	return func(w http.ResponseWriter, r *http.Request) {
 		metricsType := chi.URLParam(r, "metricsType")
 		metricsName := chi.URLParam(r, "metricsName")
@@ -122,18 +123,20 @@ func GetMetricsHandler(metricService MetricsService) http.HandlerFunc {
 		w.WriteHeader(http.StatusOK)
 		_, err := w.Write([]byte(body))
 		if err != nil {
-			log.Printf("failed to write response body: %v", err)
+			log.Errorw("failed to write response body", "error", err)
 			return
 		}
 	}
 }
 
 // GetAllMetricsHandler обрабатывает GET / и возвращает HTML-список всех метрик.
-func GetAllMetricsHandler(metricService MetricsService) http.HandlerFunc {
+func GetAllMetricsHandler(metricService MetricsService, log *zap.SugaredLogger) http.HandlerFunc {
+	log = log.With("component", "GetAllMetricsHandler")
+
 	t, err := template.New("metrics").Parse(tmpl)
 	if err != nil {
 		return func(w http.ResponseWriter, r *http.Request) {
-			log.Printf("failed to parse template: %v", err)
+			log.Errorw("failed to parse template", "error", err)
 			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 		}
 	}
@@ -148,7 +151,7 @@ func GetAllMetricsHandler(metricService MetricsService) http.HandlerFunc {
 		w.WriteHeader(http.StatusOK)
 		err = t.Execute(w, metrics)
 		if err != nil {
-			log.Printf("failed to execute template: %v", err)
+			log.Errorw("failed to execute template", "error", err)
 			return
 		}
 	}

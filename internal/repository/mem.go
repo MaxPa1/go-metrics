@@ -11,7 +11,7 @@ import (
 
 // MemStorage хранит метрики в памяти; безопасно для конкурентного использования.
 type MemStorage struct {
-	mutex      *sync.Mutex
+	mutex      sync.RWMutex
 	counterMap map[string]int64
 	gaugeMap   map[string]float64
 }
@@ -19,7 +19,6 @@ type MemStorage struct {
 // NewMemStorage создаёт пустое хранилище в памяти.
 func NewMemStorage() *MemStorage {
 	return &MemStorage{
-		mutex:      &sync.Mutex{},
 		counterMap: make(map[string]int64),
 		gaugeMap:   make(map[string]float64),
 	}
@@ -43,16 +42,16 @@ func (m *MemStorage) UpdateCounter(_ context.Context, name string, delta int64) 
 
 // FindGauge возвращает значение gauge и признак его наличия.
 func (m *MemStorage) FindGauge(_ context.Context, name string) (float64, bool, error) {
-	m.mutex.Lock()
-	defer m.mutex.Unlock()
+	m.mutex.RLock()
+	defer m.mutex.RUnlock()
 	v, ok := m.gaugeMap[name]
 	return v, ok, nil
 }
 
 // FindCounter возвращает значение counter и признак его наличия.
 func (m *MemStorage) FindCounter(_ context.Context, name string) (int64, bool, error) {
-	m.mutex.Lock()
-	defer m.mutex.Unlock()
+	m.mutex.RLock()
+	defer m.mutex.RUnlock()
 	v, ok := m.counterMap[name]
 	return v, ok, nil
 }
@@ -78,8 +77,8 @@ func (m *MemStorage) UpdateBatch(_ context.Context, metrics []models.Metrics) er
 
 // FindAll возвращает копии всех counter и gauge.
 func (m *MemStorage) FindAll(_ context.Context) (map[string]int64, map[string]float64, error) {
-	m.mutex.Lock()
-	defer m.mutex.Unlock()
+	m.mutex.RLock()
+	defer m.mutex.RUnlock()
 
 	copyCounters := make(map[string]int64, len(m.counterMap))
 	maps.Copy(copyCounters, m.counterMap)

@@ -2,7 +2,6 @@ package repository
 
 import (
 	"context"
-	"sync"
 	"testing"
 
 	"github.com/MaxPa1/go-metrics/internal/model"
@@ -40,7 +39,6 @@ func TestMemStorage_UpdateCounter(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			m := &MemStorage{
-				mutex:      &sync.Mutex{},
 				counterMap: tt.fields.data,
 			}
 			err := m.UpdateCounter(context.Background(), tt.args.name, tt.args.delta)
@@ -82,7 +80,6 @@ func TestMemStorage_UpdateGauge(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			m := &MemStorage{
-				mutex:    &sync.Mutex{},
 				gaugeMap: tt.fields.data,
 			}
 			err := m.UpdateGauge(context.Background(), tt.args.name, tt.args.value)
@@ -96,7 +93,6 @@ func TestMemStorage_UpdateGauge(t *testing.T) {
 
 func TestMemStorage_UpdateBatch(t *testing.T) {
 	m := &MemStorage{
-		mutex:      &sync.Mutex{},
 		counterMap: map[string]int64{"calls": 4},
 		gaugeMap:   map[string]float64{"cpu": 0.32},
 	}
@@ -148,7 +144,6 @@ func TestMemStorage_FindGauge(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			m := &MemStorage{
-				mutex:    &sync.Mutex{},
 				gaugeMap: tt.fields.data,
 			}
 			got, got1, err := m.FindGauge(context.Background(), tt.args.name)
@@ -191,7 +186,6 @@ func TestMemStorage_FindCounter(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			m := &MemStorage{
-				mutex:      &sync.Mutex{},
 				counterMap: tt.fields.data,
 			}
 			got, got1, err := m.FindCounter(context.Background(), tt.args.name)

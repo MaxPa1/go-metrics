@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"sync"
 )
 
 // FileObserver записывает события аудита в файл в формате JSON Lines.
 type FileObserver struct {
+	mu   sync.Mutex
 	file *os.File
 	enc  *json.Encoder
 }
@@ -24,6 +26,8 @@ func NewFileObserver(path string) (*FileObserver, error) {
 
 // Notify записывает событие в файл.
 func (o *FileObserver) Notify(_ context.Context, e Event) error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
 	if err := o.enc.Encode(e); err != nil {
 		return fmt.Errorf("write audit event: %w", err)
 	}
@@ -32,5 +36,7 @@ func (o *FileObserver) Notify(_ context.Context, e Event) error {
 
 // Close закрывает файл.
 func (o *FileObserver) Close() error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
 	return o.file.Close()
 }

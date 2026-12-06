@@ -60,11 +60,15 @@ func (a *Auditor) Notify(e Event) {
 func (a *Auditor) run() {
 	defer close(a.done)
 	for e := range a.queue {
+		var wg sync.WaitGroup
 		for _, o := range a.observers {
-			if err := o.Notify(a.ctx, e); err != nil {
-				a.log.Errorw("failed to deliver audit event", "error", err)
-			}
+			wg.Go(func() {
+				if err := o.Notify(a.ctx, e); err != nil {
+					a.log.Errorw("failed to deliver audit event", "error", err)
+				}
+			})
 		}
+		wg.Wait()
 	}
 }
 

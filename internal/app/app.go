@@ -123,6 +123,9 @@ func runMigrations(db *sql.DB) error {
 
 // CheckDB проверяет доступность базы данных.
 func (app *App) CheckDB(ctx context.Context) error {
+	if app.db == nil {
+		return errors.New("database is not configured")
+	}
 	return retry.Do(ctx, retry.IsRetriablePgError, func() error {
 		return app.db.PingContext(ctx)
 	})

@@ -48,9 +48,10 @@ func benchRouter(b *testing.B) (http.Handler, []byte) {
 	r := chi.NewRouter()
 	r.Post("/updates/", MetricsListHandler(svc, noopAuditor{}))
 	r.Post("/update/", MetricsV2Handler(svc, noopAuditor{}))
-	r.Post("/value/", GetMetricsV2Handler(svc, zap.NewNop().Sugar()))
-	r.Get("/value/{metricsType}/{metricsName}", GetMetricsHandler(svc))
-	r.Get("/", GetAllMetricsHandler(svc))
+	log := zap.NewNop().Sugar()
+	r.Post("/value/", GetMetricsV2Handler(svc, log))
+	r.Get("/value/{metricsType}/{metricsName}", GetMetricsHandler(svc, log))
+	r.Get("/", GetAllMetricsHandler(svc, log))
 	return r, data
 }
 

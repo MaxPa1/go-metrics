@@ -71,11 +71,11 @@ func newRouter(application *app.App, key string, zapLog *zap.SugaredLogger) http
 	router.Post("/updates/", handler.MetricsListHandler(metricService, auditor))
 	router.Post("/updates", handler.MetricsListHandler(metricService, auditor))
 
-	router.Get("/value/{metricsType}/{metricsName}", handler.GetMetricsHandler(metricService))
+	router.Get("/value/{metricsType}/{metricsName}", handler.GetMetricsHandler(metricService, zapLog))
 	router.Post("/value", handler.GetMetricsV2Handler(metricService, zapLog))
 	router.Post("/value/", handler.GetMetricsV2Handler(metricService, zapLog))
 
-	router.Get("/", handler.GetAllMetricsHandler(metricService))
+	router.Get("/", handler.GetAllMetricsHandler(metricService, zapLog))
 	router.Get("/ping", handler.PingHandler(application))
 
 	return router
