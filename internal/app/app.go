@@ -62,12 +62,12 @@ func New(ctx context.Context, cfg config.ServConfig, log *zap.SugaredLogger) (_ 
 		if err := retry.Do(ctx, retry.IsRetriablePgError, func() error {
 			return db.PingContext(ctx)
 		}); err != nil {
-			db.Close()
+			_ = db.Close()
 			return nil, fmt.Errorf("ping db: %w", err)
 		}
 
 		if err := runMigrations(db); err != nil {
-			db.Close()
+			_ = db.Close()
 			return nil, fmt.Errorf("run migrations: %w", err)
 		}
 

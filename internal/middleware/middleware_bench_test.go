@@ -53,7 +53,7 @@ func BenchmarkGzipMiddleware(b *testing.B) {
 	}
 	for _, tc := range cases {
 		b.Run(tc.name, func(b *testing.B) {
-			h := GzipMiddleware(tc.handler)
+			h := GzipMiddleware(zap.NewNop().Sugar())(tc.handler)
 			b.ReportAllocs()
 			for b.Loop() {
 				req := httptest.NewRequest(http.MethodPost, "/updates/", bytes.NewReader(tc.body))
@@ -99,7 +99,8 @@ func BenchmarkMiddlewareChain(b *testing.B) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	h := GzipMiddleware(RequestLogger(zap.NewNop().Sugar())(HashMiddleware(key)(benchStatusHandler())))
+	log := zap.NewNop().Sugar()
+	h := GzipMiddleware(log)(RequestLogger(log)(HashMiddleware(key)(benchStatusHandler())))
 
 	b.ReportAllocs()
 	for b.Loop() {

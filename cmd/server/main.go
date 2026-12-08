@@ -42,7 +42,7 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("logger: %w", err)
 	}
-	defer zapLog.Sync() // сбросить буфер логов перед выходом
+	defer func() { _ = zapLog.Sync() }() // сбросить буфер логов перед выходом
 
 	application, err := app.New(ctx, *cfg, zapLog)
 	if err != nil {
@@ -62,7 +62,7 @@ func newRouter(application *app.App, key string, zapLog *zap.SugaredLogger) http
 	auditor := application.Auditor()
 
 	router := chi.NewRouter()
-	router.Use(middleware.GzipMiddleware, middleware.RequestLogger(zapLog), middleware.HashMiddleware(key))
+	router.Use(middleware.GzipMiddleware(zapLog), middleware.RequestLogger(zapLog), middleware.HashMiddleware(key))
 
 	router.Post("/update/{metricsType}/{metricsName}/{metricsValue}", handler.MetricsHandler(metricService, auditor))
 	router.Post("/update/", handler.MetricsV2Handler(metricService, auditor))

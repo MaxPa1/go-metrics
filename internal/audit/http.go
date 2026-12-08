@@ -78,7 +78,7 @@ func (o *HTTPObserver) post(ctx context.Context, body []byte) error {
 	if err != nil {
 		return fmt.Errorf("send audit event: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	_, _ = io.Copy(io.Discard, resp.Body)
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {

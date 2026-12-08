@@ -132,7 +132,7 @@ func (d *DBStorage) updateBatchOnce(ctx context.Context, metrics []models.Metric
 	if err != nil {
 		return fmt.Errorf("begin tx: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	if len(gauges.ids) > 0 {
 		if _, err := tx.ExecContext(ctx, updateGaugeBatch, gauges.ids, gauges.values); err != nil {
@@ -216,7 +216,7 @@ func (d *DBStorage) findAllOnce(ctx context.Context) (map[string]int64, map[stri
 	if err != nil {
 		return nil, nil, fmt.Errorf("find all metrics: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	counters := make(map[string]int64)
 	gauges := make(map[string]float64)

@@ -130,14 +130,14 @@ func saveToFile(ctx context.Context, path string, storage *MemStorage) error {
 	}
 	tmpPath := tmpFile.Name()
 
-	defer os.Remove(tmpPath)
+	defer func() { _ = os.Remove(tmpPath) }()
 
 	if _, err := tmpFile.Write(data); err != nil {
-		tmpFile.Close()
+		_ = tmpFile.Close()
 		return fmt.Errorf("write temp file: %w", err)
 	}
 	if err := tmpFile.Sync(); err != nil {
-		tmpFile.Close()
+		_ = tmpFile.Close()
 		return fmt.Errorf("sync temp file: %w", err)
 	}
 	if err := tmpFile.Close(); err != nil {
@@ -160,7 +160,7 @@ func loadFromFile(ctx context.Context, path string, storage *MemStorage) error {
 	if err != nil {
 		return err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	var metrics []models.Metrics
 	if err := json.NewDecoder(file).Decode(&metrics); err != nil {

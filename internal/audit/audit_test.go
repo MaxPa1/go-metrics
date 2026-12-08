@@ -139,7 +139,7 @@ func TestFileObserver_AppendsLines(t *testing.T) {
 
 	f, err := os.Open(path)
 	require.NoError(t, err)
-	defer f.Close()
+	defer func() { assert.NoError(t, f.Close()) }()
 
 	var lines []string
 	sc := bufio.NewScanner(f)
@@ -173,7 +173,7 @@ func TestFileObserver_ConcurrentWrites(t *testing.T) {
 
 	f, err := os.Open(path)
 	require.NoError(t, err)
-	defer f.Close()
+	defer func() { assert.NoError(t, f.Close()) }()
 	var got []Event
 	sc := bufio.NewScanner(f)
 	for sc.Scan() {
@@ -232,7 +232,7 @@ func TestHTTPObserver_Retries(t *testing.T) {
 			e := Event{TS: 42, Metrics: []string{"Alloc"}}
 			attempts := 0
 			client := &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
-				defer req.Body.Close()
+				defer func() { assert.NoError(t, req.Body.Close()) }()
 				var got Event
 				require.NoError(t, json.NewDecoder(req.Body).Decode(&got))
 				require.Equal(t, e, got)

@@ -94,7 +94,7 @@ func TestGzipMiddleware(t *testing.T) {
 			}
 			rec := httptest.NewRecorder()
 
-			GzipMiddleware(echoHandler(t)).ServeHTTP(rec, req)
+			GzipMiddleware(zap.NewNop().Sugar())(echoHandler(t)).ServeHTTP(rec, req)
 
 			assert.Equal(t, tt.wantStatus, rec.Code)
 			assert.Equal(t, tt.wantEncoding, rec.Header().Get("Content-Encoding"))
