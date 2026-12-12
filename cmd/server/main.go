@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/MaxPa1/go-metrics/internal/app"
+	"github.com/MaxPa1/go-metrics/internal/buildinfo"
 	"github.com/MaxPa1/go-metrics/internal/config"
 	"github.com/MaxPa1/go-metrics/internal/handler"
 	"github.com/MaxPa1/go-metrics/internal/logger"
@@ -23,7 +24,15 @@ import (
 
 const shutdownTimeout = 10 * time.Second
 
+var (
+	buildVersion string
+	buildDate    string
+	buildCommit  string
+)
+
 func main() {
+	buildinfo.Print(buildVersion, buildDate, buildCommit)
+
 	if err := run(); err != nil {
 		log.Fatal(err)
 	}
