@@ -1,3 +1,4 @@
+// Package handler содержит HTTP-хендлеры сервера метрик.
 package handler
 
 import (
@@ -5,10 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"html/template"
-	"log"
+	"net"
 	"net/http"
 	"strconv"
 
+	"github.com/MaxPa1/go-metrics/internal/audit"
 	"github.com/MaxPa1/go-metrics/internal/model"
 	"github.com/MaxPa1/go-metrics/internal/service"
 	"go.uber.org/zap"
@@ -28,6 +30,7 @@ const tmpl = `
 </body>
 </html>`
 
+// MetricsService описывает бизнес-логику работы с метриками, нужную хендлерам.
 type MetricsService interface {
 	RecordGauge(ctx context.Context, name string, value float64) error
 	GetGauge(ctx context.Context, name string) (float64, error)
@@ -37,7 +40,13 @@ type MetricsService interface {
 	RecordBatch(ctx context.Context, metrics []models.Metrics) error
 }
 
-func MetricsHandler(metricService MetricsService) http.HandlerFunc {
+// Auditor получает события об изменении метрик.
+type Auditor interface {
+	Notify(e audit.Event)
+}
+
+// MetricsHandler обрабатывает POST /update/{metricsType}/{metricsName}/{metricsValue}.
+func MetricsHandler(metricService MetricsService, auditor Auditor) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		metricsType := chi.URLParam(r, "metricsType")
 		metricsName := chi.URLParam(r, "metricsName")
@@ -72,11 +81,15 @@ func MetricsHandler(metricService MetricsService) http.HandlerFunc {
 			return
 		}
 
+		auditor.Notify(audit.NewEvent([]string{metricsName}, clientIP(r)))
 		w.WriteHeader(http.StatusOK)
 	}
 }
 
-func GetMetricsHandler(metricService MetricsService) http.HandlerFunc {
+// GetMetricsHandler обрабатывает GET /value/{metricsType}/{metricsName} и возвращает значение текстом.
+func GetMetricsHandler(metricService MetricsService, log *zap.SugaredLogger) http.HandlerFunc {
+	log = log.With("component", "GetMetricsHandler")
+
 	return func(w http.ResponseWriter, r *http.Request) {
 		metricsType := chi.URLParam(r, "metricsType")
 		metricsName := chi.URLParam(r, "metricsName")
@@ -110,17 +123,20 @@ func GetMetricsHandler(metricService MetricsService) http.HandlerFunc {
 		w.WriteHeader(http.StatusOK)
 		_, err := w.Write([]byte(body))
 		if err != nil {
-			log.Printf("failed to write response body: %v", err)
+			log.Errorw("failed to write response body", "error", err)
 			return
 		}
 	}
 }
 
-func GetAllMetricsHandler(metricService MetricsService) http.HandlerFunc {
+// GetAllMetricsHandler обрабатывает GET / и возвращает HTML-список всех метрик.
+func GetAllMetricsHandler(metricService MetricsService, log *zap.SugaredLogger) http.HandlerFunc {
+	log = log.With("component", "GetAllMetricsHandler")
+
 	t, err := template.New("metrics").Parse(tmpl)
 	if err != nil {
 		return func(w http.ResponseWriter, r *http.Request) {
-			log.Printf("failed to parse template: %v", err)
+			log.Errorw("failed to parse template", "error", err)
 			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 		}
 	}
@@ -135,13 +151,14 @@ func GetAllMetricsHandler(metricService MetricsService) http.HandlerFunc {
 		w.WriteHeader(http.StatusOK)
 		err = t.Execute(w, metrics)
 		if err != nil {
-			log.Printf("failed to execute template: %v", err)
+			log.Errorw("failed to execute template", "error", err)
 			return
 		}
 	}
 }
 
-func MetricsV2Handler(metricService MetricsService) http.HandlerFunc {
+// MetricsV2Handler обрабатывает POST /update с метрикой в JSON.
+func MetricsV2Handler(metricService MetricsService, auditor Auditor) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var request models.Metrics
 		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
@@ -171,10 +188,12 @@ func MetricsV2Handler(metricService MetricsService) http.HandlerFunc {
 			return
 		}
 
+		auditor.Notify(audit.NewEvent([]string{request.ID}, clientIP(r)))
 		w.WriteHeader(http.StatusOK)
 	}
 }
 
+// GetMetricsV2Handler обрабатывает POST /value: принимает ID и тип метрики в JSON и возвращает метрику со значением.
 func GetMetricsV2Handler(metricService MetricsService, log *zap.SugaredLogger) http.HandlerFunc {
 	log = log.With("component", "GetMetricsV2Handler")
 
@@ -220,7 +239,8 @@ func GetMetricsV2Handler(metricService MetricsService, log *zap.SugaredLogger) h
 	}
 }
 
-func MetricsListHandler(metricService MetricsService) http.HandlerFunc {
+// MetricsListHandler обрабатывает POST /updates с массивом метрик в JSON.
+func MetricsListHandler(metricService MetricsService, auditor Auditor) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var request []models.Metrics
 		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
@@ -256,6 +276,11 @@ func MetricsListHandler(metricService MetricsService) http.HandlerFunc {
 			return
 		}
 
+		names := make([]string, 0, len(request))
+		for _, m := range request {
+			names = append(names, m.ID)
+		}
+		auditor.Notify(audit.NewEvent(names, clientIP(r)))
 		w.WriteHeader(http.StatusOK)
 	}
 }
@@ -266,4 +291,12 @@ func writeError(w http.ResponseWriter, err error) {
 		return
 	}
 	w.WriteHeader(http.StatusInternalServerError)
+}
+
+func clientIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
 }
