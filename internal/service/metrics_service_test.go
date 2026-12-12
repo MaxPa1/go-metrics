@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/MaxPa1/go-metrics/internal/mocks"
@@ -9,6 +10,31 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 )
+
+func TestMetricsService_GetAll(t *testing.T) {
+	storageErr := errors.New("storage unavailable")
+	for _, tc := range []struct {
+		name     string
+		counters map[string]int64
+		gauges   map[string]float64
+		err      error
+		want     []string
+	}{
+		{name: "empty storage"},
+		{name: "mixed metrics", counters: map[string]int64{"calls": 0, "errors": 7},
+			gauges: map[string]float64{"temperature": -2.75}, want: []string{"calls: 0", "errors: 7", "temperature: -2.75"}},
+		{name: "storage error", err: storageErr},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := mocks.NewMetricsStorage(t)
+			ctx := t.Context()
+			repo.EXPECT().FindAll(ctx).Return(tc.counters, tc.gauges, tc.err).Once()
+			got, err := NewMetricsService(repo).GetAll(ctx)
+			assert.ErrorIs(t, err, tc.err)
+			assert.ElementsMatch(t, tc.want, got)
+		})
+	}
+}
 
 func TestMetricsService_RecordGauge(t *testing.T) {
 	mockRepo := mocks.NewMetricsStorage(t)
